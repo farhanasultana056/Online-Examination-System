@@ -518,3 +518,365 @@ void countStudents(void) {
     printf("Total registered students: %d\n", count);
     pauseScreen();
 }
+/* ======================================================
+   EXAMINATION MANAGEMENT
+   ====================================================== */
+void examManagementMenu(void) {
+    int choice;
+    while (1) {
+        printf("\n====== EXAMINATION MANAGEMENT ======\n");
+        printf("1. Add Question\n2. View Questions\n3. Update Question\n");
+        printf("4. Delete Question\n5. Create Exam\n6. View Available Exams\n");
+        printf("7. Search Question by ID\n8. Search Exam by ID\n");
+        printf("9. Count Questions by Subject\n0. Back\nChoice: ");
+
+        if (scanf("%d", &choice) != 1) {
+            clearInput();
+            printf("Invalid input!\n");
+            continue;
+        }
+        clearInput();
+
+        switch (choice) {
+            case 1:
+                addQuestion();
+                break;
+            case 2:
+                viewQuestions();
+                break;
+            case 3:
+                updateQuestion();
+                break;
+            case 4:
+                deleteQuestion();
+                break;
+            case 5:
+                createExam();
+                break;
+            case 6:
+                viewAvailableExams();
+                break;
+            case 7:
+                searchQuestion();
+                break;
+            case 8:
+                searchExam();
+                break;
+            case 9:
+                countSubjectQuestions();
+                break;
+            case 0:
+                return;
+            default: printf("Invalid choice!\n"); pauseScreen();
+        }
+    }
+}
+
+void addQuestion(void) {
+    FILE *fp;
+    struct Question q;
+
+    printf("\n--- ADD QUESTION ---\nQuestion ID: ");
+    if (scanf("%d", &q.qId) != 1) {
+        clearInput();
+        printf("Invalid ID!\n");
+        pauseScreen();
+        return;
+    }
+    if (questionExists(q.qId)) {
+        clearInput();
+        printf("Question ID already exists!\n");
+        pauseScreen();
+        return;
+    }
+    printf("Subject Code: ");
+    scanf("%19s", q.subjectCode);
+    clearInput();
+    if (!subjectExists(q.subjectCode)) {
+        printf("Subject code does not exist. Add the subject first.\n");
+        pauseScreen();
+        return;
+    }
+
+    printf("Question: "); readLine(q.text, sizeof(q.text));
+    printf("Option A: "); readLine(q.optA, sizeof(q.optA));
+    printf("Option B: "); readLine(q.optB, sizeof(q.optB));
+    printf("Option C: "); readLine(q.optC, sizeof(q.optC));
+    printf("Option D: "); readLine(q.optD, sizeof(q.optD));
+    do {
+        printf("Correct Option (A/B/C/D): ");
+        scanf(" %c", &q.correctOpt);
+        clearInput();
+        q.correctOpt = (char)toupper((unsigned char)q.correctOpt);
+        if (q.correctOpt < 'A' || q.correctOpt > 'D')
+            printf("Please enter only A, B, C or D.\n");
+    } while (q.correctOpt < 'A' || q.correctOpt > 'D');
+
+    fp = fopen("questions.dat", "ab");
+    if (!fp) {
+        printf("Cannot open question file!\n");
+        pauseScreen();
+        return;
+    }
+    fwrite(&q, sizeof(q), 1, fp);
+    fclose(fp);
+    printf("Question added successfully!\n");
+    pauseScreen();
+}
+
+void viewQuestions(void) {
+    FILE *fp = fopen("questions.dat", "rb");
+    struct Question q;
+    if (!fp) {
+        printf("No questions found.\n");
+        pauseScreen();
+        return;
+    }
+    printf("\n--- QUESTION BANK ---\n");
+    while (fread(&q, sizeof(q), 1, fp) == 1) {
+        printf("\nID: %d | Subject: %s\n%s\nA. %s\nB. %s\nC. %s\nD. %s\n",
+               q.qId, q.subjectCode, q.text, q.optA, q.optB, q.optC, q.optD);
+        printf("Correct answer: %c\n", q.correctOpt);
+    }
+    fclose(fp);
+    pauseScreen();
+}
+
+void updateQuestion(void) {
+    FILE *fp = fopen("questions.dat", "rb+");
+    struct Question q;
+    int id, found = 0;
+
+    if (!fp) {
+        printf("No questions found.\n");
+        pauseScreen();
+        return;
+    }
+    printf("Question ID to update: ");
+    if (scanf("%d", &id) != 1) {
+        clearInput();
+        fclose(fp);
+        printf("Invalid ID!\n");
+        pauseScreen();
+        return;
+    }
+    clearInput();
+
+    while (fread(&q, sizeof(q), 1, fp) == 1) {
+        if (q.qId == id) {
+            found = 1;
+            printf("New question: "); readLine(q.text, sizeof(q.text));
+            printf("New Option A: "); readLine(q.optA, sizeof(q.optA));
+            printf("New Option B: "); readLine(q.optB, sizeof(q.optB));
+            printf("New Option C: "); readLine(q.optC, sizeof(q.optC));
+            printf("New Option D: "); readLine(q.optD, sizeof(q.optD));
+            do {
+                printf("New correct option (A/B/C/D): ");
+                scanf(" %c", &q.correctOpt);
+                clearInput();
+                q.correctOpt = (char)toupper((unsigned char)q.correctOpt);
+            } while (q.correctOpt < 'A' || q.correctOpt > 'D');
+            fseek(fp, -(long)sizeof(q), SEEK_CUR);
+            fwrite(&q, sizeof(q), 1, fp);
+            break;
+        }
+    }
+    fclose(fp);
+    printf(found ? "Question updated successfully!\n" : "Question ID not found!\n");
+    pauseScreen();
+}
+
+void deleteQuestion(void) {
+    FILE *fp = fopen("questions.dat", "rb");
+    FILE *temp;
+    struct Question q;
+    int id, found = 0;
+
+    if (!fp) {
+        printf("No questions found.\n");
+        pauseScreen();
+        return;
+    }
+    printf("Question ID to delete: ");
+    if (scanf("%d", &id) != 1) {
+        clearInput();
+        fclose(fp);
+        printf("Invalid ID!\n");
+        pauseScreen();
+        return;
+    }
+    clearInput();
+    if (!confirmAction()) {
+        fclose(fp);
+        printf("Delete cancelled.\n");
+        pauseScreen();
+        return;
+    }
+    temp = fopen("temp_q.dat", "wb");
+    if (!temp) {
+        fclose(fp);
+        printf("Cannot create temporary file!\n");
+        pauseScreen();
+        return;
+    }
+    while (fread(&q, sizeof(q), 1, fp) == 1) {
+        if (q.qId == id) {
+            found = 1;
+        }
+        else fwrite(&q, sizeof(q), 1, temp);
+    }
+    fclose(fp);
+    fclose(temp);
+    if (found) {
+        remove("questions.dat");
+        rename("temp_q.dat", "questions.dat");
+        printf("Question deleted successfully!\n");
+    } else {
+        remove("temp_q.dat");
+        printf("Question ID not found!\n");
+    }
+    pauseScreen();
+}
+
+void createExam(void) {
+    FILE *fp;
+    struct Exam ex;
+
+    printf("\n--- CREATE EXAM ---\nExam ID: ");
+    scanf("%19s", ex.examId);
+    clearInput();
+    if (examExists(ex.examId)) {
+        printf("Exam ID already exists!\n");
+        pauseScreen();
+        return;
+    }
+    printf("Exam Title: ");
+    readLine(ex.title, sizeof(ex.title));
+    printf("Subject Code: ");
+    scanf("%19s", ex.subjectCode);
+    clearInput();
+    if (!subjectExists(ex.subjectCode)) {
+        printf("Subject code does not exist. Add the subject first.\n");
+        pauseScreen();
+        return;
+    }
+    if (!subjectHasQuestions(ex.subjectCode)) {
+        printf("No questions exist for this subject. Add questions first.\n");
+        pauseScreen();
+        return;
+    }
+    do {
+        printf("Duration in minutes (minimum 1): ");
+        if (scanf("%d", &ex.durationMinutes) != 1) {
+            clearInput();
+            ex.durationMinutes = 0;
+        } else clearInput();
+        if (ex.durationMinutes < 1) printf("Invalid duration!\n");
+    } while (ex.durationMinutes < 1);
+
+    fp = fopen("exams.dat", "ab");
+    if (!fp) {
+        printf("Cannot open exam file!\n");
+        pauseScreen();
+        return;
+    }
+    fwrite(&ex, sizeof(ex), 1, fp);
+    fclose(fp);
+    printf("Exam created successfully!\n");
+    pauseScreen();
+}
+
+void viewAvailableExams(void) {
+    FILE *fp = fopen("exams.dat", "rb");
+    struct Exam ex;
+    if (!fp) {
+        printf("No exams available.\n");
+        pauseScreen();
+        return;
+    }
+    printf("\n--- AVAILABLE EXAMS ---\n");
+    while (fread(&ex, sizeof(ex), 1, fp) == 1)
+        printf("%s | %s | Subject: %s | %d minutes\n",
+               ex.examId, ex.title, ex.subjectCode, ex.durationMinutes);
+    fclose(fp);
+    pauseScreen();
+}
+
+void searchQuestion(void) {
+    FILE *fp = fopen("questions.dat", "rb");
+    struct Question q;
+    int id, found = 0;
+    if (!fp) {
+        printf("Question bank is empty.\n");
+        pauseScreen();
+        return;
+    }
+    printf("Question ID: ");
+    if (scanf("%d", &id) != 1) {
+        clearInput();
+        fclose(fp);
+        printf("Invalid ID!\n");
+        pauseScreen();
+        return;
+    }
+    clearInput();
+    while (fread(&q, sizeof(q), 1, fp) == 1) {
+        if (q.qId == id) {
+            printf("ID: %d | Subject: %s\n%s\nA.%s\nB.%s\nC.%s\nD.%s\n",
+                   q.qId, q.subjectCode, q.text, q.optA, q.optB, q.optC, q.optD);
+            found = 1;
+            break;
+        }
+    }
+    fclose(fp);
+    if (!found) printf("Question not found.\n");
+    pauseScreen();
+}
+
+void searchExam(void) {
+    FILE *fp = fopen("exams.dat", "rb");
+    struct Exam ex;
+    char id[20];
+    int found = 0;
+    if (!fp) {
+        printf("No exams available.\n");
+        pauseScreen();
+        return;
+    }
+    printf("Exam ID: ");
+    scanf("%19s", id);
+    clearInput();
+    while (fread(&ex, sizeof(ex), 1, fp) == 1) {
+        if (strcmp(ex.examId, id) == 0) {
+            printf("Exam: %s\nSubject: %s\nDuration: %d minutes\n",
+                   ex.title, ex.subjectCode, ex.durationMinutes);
+            found = 1;
+            break;
+        }
+    }
+    fclose(fp);
+    if (!found) printf("Exam not found.\n");
+    pauseScreen();
+}
+
+void countSubjectQuestions(void) {
+    FILE *fp = fopen("questions.dat", "rb");
+    struct Question q;
+    char code[20];
+    int count = 0;
+    if (!fp) {
+        printf("No questions available.\n");
+        pauseScreen();
+        return;
+    }
+    printf("Subject Code: ");
+    scanf("%19s", code);
+    clearInput();
+    while (fread(&q, sizeof(q), 1, fp) == 1)
+        if (strcmp(q.subjectCode, code) == 0) {
+            count++;
+        }
+    fclose(fp);
+    printf("Questions for subject %s: %d\n", code, count);
+    pauseScreen();
+}
