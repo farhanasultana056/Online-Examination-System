@@ -876,6 +876,315 @@ void countSubjectQuestions(void) {
         if (strcmp(q.subjectCode, code) == 0) {
             count++;
         }
+    /* ======================================================
+   MEMBER 3: STUDENT AND RESULT MANAGEMENT
+   ====================================================== */
+void studentPortalMenu(void) {
+    int choice;
+    while (1) {
+        printf("\n======= STUDENT PORTAL =======\n");
+        printf("1. Student Registration\n2. Student Login\n0. Back\nChoice: ");
+        if (scanf("%d", &choice) != 1) {
+            clearInput();
+            printf("Invalid input!\n");
+            continue;
+        }
+        clearInput();
+        switch (choice) {
+            case 1:
+                studentRegistration();
+                break;
+            case 2:
+                studentLogin();
+                break;
+            case 0:
+                return;
+            default: printf("Invalid choice!\n"); pauseScreen();
+        }
+    }
+}
+
+void studentRegistration(void) {
+    printf("\n--- STUDENT REGISTRATION ---\n");
+    addStudent();
+}
+
+void studentLogin(void) {
+    FILE *fp = fopen("students.dat", "rb");
+    struct Student s;
+    char id[20], password[30];
+    int found = 0;
+
+    if (!fp) {
+        printf("No registered students. Register first.\n");
+        pauseScreen();
+        return;
+    }
+    printf("\n--- STUDENT LOGIN ---\nStudent ID: ");
+    scanf("%19s", id);
+    printf("Password: ");
+    scanf("%29s", password);
+    clearInput();
+
+    while (fread(&s, sizeof(s), 1, fp) == 1) {
+        if (strcmp(s.id, id) == 0 && strcmp(s.password, password) == 0) {
+            found = 1;
+            break;
+        }
+    }
+    fclose(fp);
+    if (found) {
+        printf("Welcome, %s!\n", s.name);
+        pauseScreen();
+        studentDashboard(s);
+    } else {
+        printf("Invalid Student ID or Password!\n");
+        pauseScreen();
+    }
+}
+
+void studentDashboard(struct Student student) {
+    int choice;
+    while (1) {
+        printf("\n======= STUDENT DASHBOARD =======\nStudent: %s\n", student.name);
+        printf("1. View Profile\n2. Start Examination\n3. View Previous Results\n");
+        printf("4. Change Password\n5. Result Summary\n0. Logout\nChoice: ");
+        if (scanf("%d", &choice) != 1) {
+            clearInput();
+            printf("Invalid input!\n");
+            continue;
+        }
+        clearInput();
+        switch (choice) {
+            case 1:
+                viewStudentProfile(student);
+                break;
+            case 2:
+                startExamination(student);
+                break;
+            case 3:
+                viewPreviousResults(student.id);
+                break;
+            case 4:
+                changeStudentPassword(student);
+                break;
+            case 5:
+                studentResultSummary(student.id);
+                break;
+            case 0:
+                return;
+            default: printf("Invalid choice!\n"); pauseScreen();
+        }
+    }
+}
+
+void viewStudentProfile(struct Student student) {
+    printf("\n--- STUDENT PROFILE ---\n");
+    printf("Student ID: %s\nStudent Name: %s\nAccount: Registered Student\n",
+           student.id, student.name);
+    pauseScreen();
+}
+
+void changeStudentPassword(struct Student student) {
+    FILE *fp = fopen("students.dat", "rb+");
+    struct Student s;
+    char oldPass[30], newPass[30];
+    int found = 0;
+
+    if (!fp) {
+        printf("Student file unavailable.\n");
+        pauseScreen();
+        return;
+    }
+    printf("Current password: ");
+    scanf("%29s", oldPass);
+    clearInput();
+    if (strcmp(oldPass, student.password) != 0) {
+        printf("Current password is incorrect.\n");
+        fclose(fp);
+        pauseScreen();
+        return;
+    }
+    printf("New password: ");
+    scanf("%29s", newPass);
+    clearInput();
+    if (strlen(newPass) < 4) {
+        printf("Password must contain at least 4 characters.\n");
+        fclose(fp);
+        pauseScreen();
+        return;
+    }
+
+    while (fread(&s, sizeof(s), 1, fp) == 1) {
+        if (strcmp(s.id, student.id) == 0) {
+            strcpy(s.password, newPass);
+            fseek(fp, -(long)sizeof(s), SEEK_CUR);
+            fwrite(&s, sizeof(s), 1, fp);
+            found = 1;
+            break;
+        }
+    }
+    fclose(fp);
+    if (found) printf("Password changed. Please log in again next time.\n");
+    else printf("Student record not found.\n");
+    pauseScreen();
+}
+
+void startExamination(struct Student student) {
+    FILE *examFile = fopen("exams.dat", "rb");
+    FILE *questionFile;
+    FILE *resultFile;
+    struct Exam ex;
+    struct Question q;
+    struct Result result;
+    char examId[20], answer;
+    int examFound = 0;
+
+    if (!examFile) {
+        printf("No exams available.\n");
+        pauseScreen();
+        return;
+    }
+    printf("\n--- AVAILABLE EXAMS ---\n");
+    while (fread(&ex, sizeof(ex), 1, examFile) == 1)
+        printf("%s - %s (Subject: %s, Time: %d minutes)\n",
+               ex.examId, ex.title, ex.subjectCode, ex.durationMinutes);
+
+    rewind(examFile);
+    printf("Enter Exam ID: ");
+    scanf("%19s", examId);
+    clearInput();
+    while (fread(&ex, sizeof(ex), 1, examFile) == 1) {
+        if (strcmp(ex.examId, examId) == 0) {
+            examFound = 1;
+            break;
+        }
+    }
+    fclose(examFile);
+    if (!examFound) {
+        printf("Invalid Exam ID!\n");
+        pauseScreen();
+        return;
+    }
+
+    questionFile = fopen("questions.dat", "rb");
+    if (!questionFile) {
+        printf("No questions available.\n");
+        pauseScreen();
+        return;
+    }
+
+    strcpy(result.studentId, student.id);
+    strcpy(result.studentName, student.name);
+    strcpy(result.examId, ex.examId);
+    strcpy(result.examTitle, ex.title);
+    result.score = 0;
+    result.total = 0;
+
+    printf("\n======= EXAM: %s =======\n", ex.title);
+    printf("Note: Duration is displayed; automatic timer is not implemented in this console version.\n");
+    while (fread(&q, sizeof(q), 1, questionFile) == 1) {
+        if (strcmp(q.subjectCode, ex.subjectCode) == 0) {
+            result.total++;
+            printf("\nQuestion %d of exam\n%s\nA. %s\nB. %s\nC. %s\nD. %s\n",
+                   result.total, q.text, q.optA, q.optB, q.optC, q.optD);
+            printf("Your answer (A/B/C/D, or X to skip): ");
+            scanf(" %c", &answer);
+            clearInput();
+            answer = (char)toupper((unsigned char)answer);
+            if (answer == q.correctOpt) result.score++;
+        }
+    }
+    fclose(questionFile);
+
+    if (result.total == 0) {
+        printf("No questions found for this subject.\n");
+        pauseScreen();
+        return;
+    }
+    resultFile = fopen("results.dat", "ab");
+    if (!resultFile) {
+        printf("Cannot save result!\n");
+        pauseScreen();
+        return;
+    }
+    fwrite(&result, sizeof(result), 1, resultFile);
+    fclose(resultFile);
+
+    printf("\n======= EXAM RESULT =======\nStudent: %s\nExam: %s\n",
+           result.studentName, result.examTitle);
+    printf("Score: %d out of %d\nPercentage: %.2f%%\n",
+           result.score, result.total,
+           (result.score * 100.0) / result.total);
+    if (result.score * 2 >= result.total) printf("Status: PASSED\n");
+    else printf("Status: FAILED\n");
+    pauseScreen();
+}
+
+void viewPreviousResults(char studentId[]) {
+    FILE *fp = fopen("results.dat", "rb");
+    struct Result result;
+    int found = 0;
+
+    if (!fp) {
+        printf("No previous results found.\n");
+        pauseScreen();
+        return;
+    }
+    printf("\n======= PREVIOUS RESULTS =======\n");
+    while (fread(&result, sizeof(result), 1, fp) == 1) {
+        if (strcmp(result.studentId, studentId) == 0) {
+            found = 1;
+            printf("Exam ID: %s\nExam Title: %s\nScore: %d / %d\n",
+                   result.examId, result.examTitle, result.score, result.total);
+            if (result.total > 0)
+                printf("Percentage: %.2f%%\n",
+                       result.score * 100.0 / result.total);
+            printf("Status: %s\n-------------------------\n",
+                   result.score * 2 >= result.total ? "PASSED" : "FAILED");
+        }
+    }
+    fclose(fp);
+    if (!found) printf("You have not participated in any exam yet.\n");
+    pauseScreen();
+}
+
+void studentResultSummary(char studentId[]) {
+    FILE *fp = fopen("results.dat", "rb");
+    struct Result r;
+    int exams = 0, totalScore = 0, totalMarks = 0, best = -1;
+    char bestTitle[50] = "N/A";
+
+    if (!fp) {
+        printf("No results found.\n");
+        pauseScreen();
+        return;
+    }
+    while (fread(&r, sizeof(r), 1, fp) == 1) {
+        if (strcmp(r.studentId, studentId) == 0) {
+            exams++;
+            totalScore += r.score;
+            totalMarks += r.total;
+            if (r.total > 0 && (best == -1 ||
+                r.score * 100.0 / r.total > best)) {
+                best = (int)(r.score * 100.0 / r.total);
+                strcpy(bestTitle, r.examTitle);
+            }
+        }
+    }
+    fclose(fp);
+
+    printf("\n======= RESULT SUMMARY =======\n");
+    printf("Exams participated: %d\n", exams);
+    if (totalMarks > 0)
+        printf("Overall percentage: %.2f%%\n",
+               totalScore * 100.0 / totalMarks);
+    else
+        printf("Overall percentage: N/A\n");
+    printf("Best exam: %s (%d%%)\n", bestTitle, best < 0 ? 0 : best);
+    pauseScreen();
+}
+
     fclose(fp);
     printf("Questions for subject %s: %d\n", code, count);
     pauseScreen();
