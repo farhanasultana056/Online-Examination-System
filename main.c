@@ -79,7 +79,7 @@ void studentRegistration(void);
 void studentLogin(void);
 void studentDashboard(struct Student student);
 void viewStudentProfile(struct Student student);
-void changeStudentPassword(struct Student student);
+void changeStudentPassword(struct Student *student);
 void startExamination(struct Student student);
 void viewPreviousResults(char studentId[]);
 void studentResultSummary(char studentId[]);
@@ -876,6 +876,11 @@ void countSubjectQuestions(void) {
         if (strcmp(q.subjectCode, code) == 0) {
             count++;
         }
+    fclose(fp);
+    printf("Total questions for subject %s: %d\n", code, count);
+    pauseScreen();
+}
+
     /* ======================================================
    MEMBER 3: STUDENT AND RESULT MANAGEMENT
    ====================================================== */
@@ -1185,3 +1190,4 @@ void studentResultSummary(char studentId[]) {
     printf("Best exam: %s (%d%%)\n", bestTitle, best < 0 ? 0 : best);
     pauseScreen();
 }
+ 
