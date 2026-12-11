@@ -966,7 +966,7 @@ void studentDashboard(struct Student student) {
                 viewPreviousResults(student.id);
                 break;
             case 4:
-                changeStudentPassword(student);
+                changeStudentPassword(&student);
                 break;
             case 5:
                 studentResultSummary(student.id);
@@ -985,7 +985,7 @@ void viewStudentProfile(struct Student student) {
     pauseScreen();
 }
 
-void changeStudentPassword(struct Student student) {
+void changeStudentPassword(struct Student *student) {
     FILE *fp = fopen("students.dat", "rb+");
     struct Student s;
     char oldPass[30], newPass[30];
@@ -999,7 +999,7 @@ void changeStudentPassword(struct Student student) {
     printf("Current password: ");
     scanf("%29s", oldPass);
     clearInput();
-    if (strcmp(oldPass, student.password) != 0) {
+    if (strcmp(oldPass, student->password) != 0) {
         printf("Current password is incorrect.\n");
         fclose(fp);
         pauseScreen();
@@ -1016,10 +1016,11 @@ void changeStudentPassword(struct Student student) {
     }
 
     while (fread(&s, sizeof(s), 1, fp) == 1) {
-        if (strcmp(s.id, student.id) == 0) {
+        if (strcmp(s.id, student->id) == 0) {
             strcpy(s.password, newPass);
             fseek(fp, -(long)sizeof(s), SEEK_CUR);
             fwrite(&s, sizeof(s), 1, fp);
+            strcpy(student->password, newPass);
             found = 1;
             break;
         }
@@ -1182,10 +1183,5 @@ void studentResultSummary(char studentId[]) {
     else
         printf("Overall percentage: N/A\n");
     printf("Best exam: %s (%d%%)\n", bestTitle, best < 0 ? 0 : best);
-    pauseScreen();
-}
-
-    fclose(fp);
-    printf("Questions for subject %s: %d\n", code, count);
     pauseScreen();
 }
