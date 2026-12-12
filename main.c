@@ -233,7 +233,7 @@ int subjectHasQuestions(const char code[]) {
 }
 
 /* ======================================================
-   MEMBER 1: ADMIN MANAGEMENT
+               ADMIN MANAGEMENT
    ====================================================== */
 void adminLogin(void) {
     char username[30], password[30];
@@ -519,7 +519,7 @@ void countStudents(void) {
     pauseScreen();
 }
 /* ======================================================
-   EXAMINATION MANAGEMENT
+              EXAMINATION MANAGEMENT
    ====================================================== */
 void examManagementMenu(void) {
     int choice;
@@ -882,7 +882,7 @@ void countSubjectQuestions(void) {
 }
 
     /* ======================================================
-   MEMBER 3: STUDENT AND RESULT MANAGEMENT
+                STUDENT AND RESULT MANAGEMENT
    ====================================================== */
 void studentPortalMenu(void) {
     int choice;
